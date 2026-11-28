@@ -10,15 +10,18 @@ jobs:
     steps:
       - name: Checkout archive pieces
         uses: actions/checkout@v4
-      - name: Join and extract 7z archive
+      - name: Join and extract 7z archive and inner ZIP
         run: |
           sudo apt-get update
           sudo apt-get install -y p7zip-full
           cat "new project.7z.001" "new project.7z.002" "new project.7z.003" > /tmp/project.7z
-          mkdir -p /tmp/extracted
-          7z x /tmp/project.7z -o/tmp/extracted -y
-          echo "Extracted files:"
-          find /tmp/extracted -maxdepth 3 -type f | head -200
+          mkdir -p /tmp/sevenzip /tmp/extracted
+          7z x /tmp/project.7z -o/tmp/sevenzip -y
+          INNER_ZIP="$(find /tmp/sevenzip -type f -name '*.zip' -print -quit)"
+          test -n "$INNER_ZIP"
+          7z x "$INNER_ZIP" -o/tmp/extracted -y
+          echo "Godot project files:"
+          find /tmp/extracted -maxdepth 4 -type f | head -200
           test -n "$(find /tmp/extracted -type f -name project.godot -print -quit)"
       - name: Package extracted project
         run: |
