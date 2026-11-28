@@ -8,7 +8,7 @@ jobs:
   assemble:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout archive pieces
+      - name: Checkout new project archive pieces
         uses: actions/checkout@v4
       - name: Join and extract 7z archive and inner ZIP
         run: |
@@ -20,13 +20,37 @@ jobs:
           INNER_ZIP="$(find /tmp/sevenzip -type f -name '*.zip' -print -quit)"
           test -n "$INNER_ZIP"
           7z x "$INNER_ZIP" -o/tmp/extracted -y
-          echo "Godot project files:"
-          find /tmp/extracted -maxdepth 4 -type f | head -200
-          test -n "$(find /tmp/extracted -type f -name project.godot -print -quit)"
+          PROJECT_FILE="$(find /tmp/extracted -type f -name project.godot -print -quit)"
+          test -n "$PROJECT_FILE"
+          PROJECT_DIR="$(dirname "$PROJECT_FILE")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Import original CITY OF DREAMS Muhsin rigged character
+        run: |
+          git clone --depth 1 --branch repair/imported-files-review https://github.com/mcwiz75-source/CITY-OF-DREAMS.git /tmp/first-city
+          mkdir -p "$PROJECT_DIR/assets/characters"
+          cp /tmp/first-city/assets/man-base-character-rigged.glb "$PROJECT_DIR/assets/characters/"
+          test -s "$PROJECT_DIR/assets/characters/man-base-character-rigged.glb"
+          python3 - <<'PY'
+          import json, struct, pathlib, os
+          p = pathlib.Path(os.environ["PROJECT_DIR"]) / "assets/characters/man-base-character-rigged.glb"
+          b = p.read_bytes()
+          magic, version, total = struct.unpack_from("<III", b, 0)
+          off = 12
+          while off < len(b):
+              length, kind = struct.unpack_from("<II", b, off)
+              chunk = b[off+8:off+8+length]
+              if kind == 0x4E4F534A:
+                  doc = json.loads(chunk.decode("utf-8"))
+                  names = [a.get("name", "(unnamed)") for a in doc.get("animations", [])]
+                  print("Original first-project rig GLB version:", version)
+                  print("Embedded animation clips:", names)
+                  break
+              off += 8 + length
+          PY
       - name: Package extracted project
         run: |
           cd /tmp/extracted
-          zip -qr "$GITHUB_WORKSPACE/MUHSIN-NEW-PROJECT-extracted.zip" .
+          zip -qr "$GITHUB_WORKSPACE/MUHSIN-NEW-PROJECT-extracted.zip" . -x "*/.godot/*" ".godot/*"
       - name: Upload extracted project
         uses: actions/upload-artifact@v4
         with:
