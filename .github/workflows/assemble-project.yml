@@ -1,0 +1,33 @@
+name: Assemble uploaded Godot project
+on:
+  push:
+    paths:
+      - '.github/workflows/assemble-project.yml'
+  workflow_dispatch:
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout archive pieces
+        uses: actions/checkout@v4
+      - name: Join and extract 7z archive
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+          cat "new project.7z.001" "new project.7z.002" "new project.7z.003" > /tmp/project.7z
+          mkdir -p /tmp/extracted
+          7z x /tmp/project.7z -o/tmp/extracted -y
+          echo "Extracted files:"
+          find /tmp/extracted -maxdepth 3 -type f | head -200
+          test -n "$(find /tmp/extracted -type f -name project.godot -print -quit)"
+      - name: Package extracted project
+        run: |
+          cd /tmp/extracted
+          zip -qr "$GITHUB_WORKSPACE/MUHSIN-NEW-PROJECT-extracted.zip" .
+      - name: Upload extracted project
+        uses: actions/upload-artifact@v4
+        with:
+          name: MUHSIN-NEW-PROJECT-extracted
+          path: MUHSIN-NEW-PROJECT-extracted.zip
+          if-no-files-found: error
+          retention-days: 7
